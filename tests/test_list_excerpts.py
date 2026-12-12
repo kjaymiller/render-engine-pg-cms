@@ -212,7 +212,7 @@ def test_no_excerpt_when_chars_none(log):
 
 
 def test_omit_content_drops_body_without_binding_length(log):
-    """The timeline renders no body for blog/notes, so the column is
+    """The timeline renders no body for blog cards, so the column is
     emptied server-side and no excerpt length is bound."""
     ct = _cfg().content_types["blog"]
     rows = db.list_records(_cfg(), ct, limit=10, omit_content=True)

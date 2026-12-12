@@ -2,8 +2,8 @@
 {% from "_icons.html" import mastodon_status, bluesky_status, webmentions_status, publish_social_modal, delete_svg %}
 {% block title %}{{ "New" if is_new else "Edit" }} {{ ct.name }}{% endblock %}
 {% block content %}
-{% set content_rows = {"microblog": 4, "notes": 10, "blog": 22}.get(ct.name, 10) %}
-{% set desc_rows = {"notes": 3, "blog": 3}.get(ct.name, 2) %}
+{% set content_rows = {"microblog": 4, "blog": 22}.get(ct.name, 10) %}
+{% set desc_rows = {"blog": 3}.get(ct.name, 2) %}
 
 <header class="page-head" data-kicker="{{ 'Drafting' if is_new else 'Revising' }} · {{ ct.name }}">
   <h1>
@@ -553,53 +553,7 @@
       },
     }));
 
-    // Inline SearXNG search panel for the notes editor. Search, then click
-    // a result to insert it as a markdown link at the cursor.
-    Alpine.data("searxSearch", () => ({
-      q: "",
-      results: [],
-      busy: false,
-      msg: "",
-      level: "",
-      async run() {
-        const q = (this.q || "").trim();
-        if (!q) { this.msg = "Enter a search query."; this.level = "err"; return; }
-        this.busy = true; this.msg = ""; this.level = ""; this.results = [];
-        try {
-          const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-          const data = await r.json().catch(() => ({}));
-          if (!r.ok) {
-            this.msg = data.error || `Search failed (${r.status})`;
-            this.level = "err";
-            return;
-          }
-          this.results = data.results || [];
-          if (!this.results.length) { this.msg = "No results."; this.level = "err"; }
-        } catch (e) {
-          this.msg = "Network error: " + e.message;
-          this.level = "err";
-        } finally {
-          this.busy = false;
-        }
-      },
-      insert(result) {
-        const form = this.$root.closest("form");
-        const ta = form && form.querySelector('textarea[name="content"]');
-        if (!ta) return;
-        const snippet = `[${result.title}](${result.url})`;
-        const start = ta.selectionStart ?? ta.value.length;
-        const end = ta.selectionEnd ?? ta.value.length;
-        ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
-        const pos = start + snippet.length;
-        ta.focus();
-        ta.setSelectionRange(pos, pos);
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
-        this.results = [];
-        this.q = "";
-        this.msg = "Inserted.";
-        this.level = "ok";
-      },
-    }));
+    // Inline SearXNG search panel removed with the notes content type.
 
     // Live markdown preview alongside the content textarea. The textarea owns
     // the form value via x-model on `src`; we compute `html` from it through
@@ -893,36 +847,7 @@
     </label>
   {% endfor %}
 
-  {% if ct.name == "notes" %}
-    <div class="searx-panel" x-data="searxSearch">
-      <label>
-        <span>Search the web (SearXNG)</span>
-        <div class="searx-row">
-          <input type="text" x-model="q" placeholder="Search for a source to link…"
-                 @keydown.enter.prevent="run()">
-          <button type="button" class="secondary" :disabled="busy" @click="run()">
-            <span x-show="!busy">Search</span>
-            <span x-show="busy" x-cloak>Searching…</span>
-          </button>
-        </div>
-      </label>
-      <small class="searx-hint muted" x-show="msg"
-             :class="level ? 'searx-' + level : ''" x-text="msg"></small>
-      <ul class="searx-results" x-show="results.length" x-cloak>
-        <template x-for="r in results" :key="r.url">
-          <li>
-            <button type="button" class="searx-result" @click="insert(r)">
-              <span class="searx-result-title" x-text="r.title"></span>
-              <span class="searx-result-url" x-text="r.url"></span>
-              <span class="searx-result-snippet" x-text="r.content"></span>
-            </button>
-          </li>
-        </template>
-      </ul>
-    </div>
-  {% endif %}
-
-  {% if ct.name in ("microblog", "blog", "notes") %}
+  {% if ct.name in ("microblog", "blog") %}
     <label class="draft-toggle">
       <input type="checkbox" name="draft" value="1"
              {% if record.get("draft") %}checked{% endif %}>

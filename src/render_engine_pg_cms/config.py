@@ -83,7 +83,7 @@ class Config:
     chat_model: str = ""
     chat_api_key: str = ""
     chat_disable_thinking: bool = False
-    # SearXNG instance for the notes editor's inline web-search panel
+    # SearXNG instance for the editor's inline web-search panel
     searxng_url: str = "https://search.kjaymiller.dev"
 
 

@@ -29,7 +29,7 @@ def _rows(n: int, step: int, id_base: int) -> list[dict]:
 TABLES = {
     "blog": _rows(23, 5, 1),
     "microblog": _rows(41, 3, 1),
-    "notes": _rows(9, 11, 1),
+    "articles": _rows(9, 11, 1),
 }
 
 
@@ -105,7 +105,7 @@ def _cfg() -> Config:
     return Config(
         connection_string="",
         content_types={
-            n: ContentType(name=n, table=n) for n in ("microblog", "blog", "notes")
+            n: ContentType(name=n, table=n) for n in ("microblog", "blog", "articles")
         },
     )
 
@@ -137,7 +137,7 @@ def test_count_by_status_is_one_aggregate_query(log):
 
 def test_timeline_pages_match_full_merge_without_gaps_or_dupes(log):
     cfg = _cfg()
-    names = ["microblog", "blog", "notes"]
+    names = ["microblog", "blog", "articles"]
     full = db.list_timeline(cfg, names)
     total = len(full)
     assert total == sum(len(v) for v in TABLES.values())
@@ -153,7 +153,7 @@ def test_timeline_pages_match_full_merge_without_gaps_or_dupes(log):
 
 
 def test_timeline_reads_only_a_bounded_window_per_type(log):
-    db.list_timeline(_cfg(), ["microblog", "blog", "notes"], limit=5, offset=10)
+    db.list_timeline(_cfg(), ["microblog", "blog", "articles"], limit=5, offset=10)
     selects = _selects(log)
     assert len(selects) == 3
     for sql, params in selects:

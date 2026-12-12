@@ -7,8 +7,8 @@ page shipped every post's full markdown body. This measures the real query
 drift from the app) both ways:
 
   * "full"    — SELECT * (what list pages used to do)
-  * "excerpt" — LEFT(content, N) (microblog cards, notes list)
-  * "omit"    — '' AS content (blog/notes timeline + table lists, which
+  * "excerpt" — LEFT(content, N) (microblog cards)
+  * "omit"    — '' AS content (blog timeline + table lists, which
                  render no body at all)
 
 For each it reports wall-clock latency, rows returned, approximate bytes over

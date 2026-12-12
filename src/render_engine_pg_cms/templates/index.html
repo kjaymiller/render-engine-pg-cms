@@ -107,7 +107,7 @@
           </header>
 
           {# Timeline cards stay body-free: microblogs show a short excerpt
-             (the text is the post); blogs/notes show only their description. #}
+             (the text is the post); blogs show only their description. #}
           {% if r._type == "microblog" and r.content %}
             <div class="tl-body tl-excerpt">{{ r.content | striptags | truncate(200) }}
               <a href="/c/{{ r._type }}/{{ r.id }}">Read more →</a>

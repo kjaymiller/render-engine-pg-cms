@@ -15,10 +15,10 @@ The CMS reads content-type definitions from the render-engine site's `pyproject.
 
    ```toml
    [tool.render-engine.pg.insert_sql]
-   notes = "INSERT INTO notes (slug, title, content, date) VALUES ({slug}, {title}, {content}, {date});"
+   articles = "INSERT INTO articles (slug, title, content, date) VALUES ({slug}, {title}, {content}, {date});"
 
    [tool.render-engine.pg.read_sql]
-   notes = "SELECT id, slug, title, content, date FROM notes ORDER BY date DESC"
+   articles = "SELECT id, slug, title, content, date FROM articles ORDER BY date DESC"
    ```
 
    For a type with tags, supply a list of statements covering the tag join — see [reference/pyproject-schema.md](../reference/pyproject-schema.md).
@@ -36,6 +36,6 @@ The CMS reads content-type definitions from the render-engine site's `pyproject.
 
 ## Showing the type on the home timeline
 
-Only `microblog`, `blog`, and `notes` appear on `/`. Other types (e.g. `conferences`) get list/edit pages but don't clutter the timeline.
+Only `microblog` and `blog` appear on `/`. Other types (e.g. `conferences`) get list/edit pages but don't clutter the timeline.
 
 To add a type to the timeline, edit `TIMELINE_TYPES` in `src/render_engine_pg_cms/main.py`.

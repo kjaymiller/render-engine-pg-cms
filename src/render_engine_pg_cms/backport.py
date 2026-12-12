@@ -71,7 +71,8 @@ def _prefix(s: str, n: int) -> str:
 def _record_signature(ct_name: str, record: dict) -> tuple[str, int]:
     """(normalized signature, comparison length) for prefix matching.
 
-    Blog/notes → title. Microblog → content (up to ~280 chars).
+    Blog and other title-bearing types → title. Microblog → content (up to
+    ~280 chars).
     """
     if ct_name == "microblog":
         return _prefix(record.get("content") or "", MICROBLOG_PREFIX_LEN), MICROBLOG_PREFIX_LEN

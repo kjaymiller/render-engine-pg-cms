@@ -58,7 +58,7 @@ def _cfg() -> Config:
     return Config(
         connection_string="postgresql://user:s3cret@db.example:5432/site",
         content_types={
-            n: ContentType(name=n, table=n) for n in ("microblog", "blog", "notes")
+            n: ContentType(name=n, table=n) for n in ("microblog", "blog", "articles")
         },
     )
 

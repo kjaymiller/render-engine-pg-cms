@@ -1,11 +1,11 @@
 """Static docs site for render-engine-pg-cms.
 
-Pulls markdown from ../docs and ../README.md, renders each page through
+Builds the site from ../docs and ../README.md, renders each page through
 `doc.html`, and produces an index that lists everything. Run with:
 
-    cd docs-site && uv run render-engine build
+    cd docs-site && uv run python build.py
 
-Output lands in ./output/ (gitignored).
+Output lands in ./output/. CI publishes the built output on every push.
 """
 from pathlib import Path
 

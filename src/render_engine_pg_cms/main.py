@@ -495,15 +495,14 @@ LIST_EXCERPT_CHARS = int(os.environ.get("LIST_EXCERPT_CHARS", "600"))
 # here renders a title/description-only card or a plain table, so its
 # `content` column is dropped in SQL — otherwise the page ships every body
 # just to discard it.
-#   * Timeline (index): blog/notes cards show title + description only; the
+#   * Timeline (index): blog cards show title + description only; the
 #     microblog text *is* the post, so it keeps a short excerpt.
-#   * List browsers: microblog (markdown feed) and notes (cards with a
-#     140-char content fallback) read `content`; every other type renders as
-#     a plain table and never touches it.
+#   * List browsers: microblog (markdown feed) read `content`; every other
+#     type renders as a plain table and never touches it.
 # The two sets match today but are kept separate because they track two
 # different templates; change one only if that template's rendering changes.
-TIMELINE_KEEPS_BODY = {"microblog", "notes"}
-LIST_KEEPS_BODY = {"microblog", "notes"}
+TIMELINE_KEEPS_BODY = {"microblog"}
+LIST_KEEPS_BODY = {"microblog"}
 
 def _excerpt_chars() -> int | None:
     return LIST_EXCERPT_CHARS if LIST_EXCERPT_CHARS > 0 else None
@@ -543,7 +542,7 @@ def index(
         status = "all"
     # Only include types with temporal content on the timeline.
     timeline_types = [
-        n for n in ("microblog", "blog", "notes")
+        n for n in ("microblog", "blog")
         if n in cfg().content_types
     ]
     # One connection for the whole render: the counts and the list are
@@ -566,9 +565,9 @@ def index(
         pages = max(1, (total + per - 1) // per)
         page = min(page, pages)
         start = (page - 1) * per
-        # Blog/notes timeline cards show only title + description (the body is a
-        # click away), so don't ship `content` for them at all. Microblog keeps a
-        # short excerpt because the text *is* the post.
+        # Blog timeline cards show only title + description (the body is a click
+        # away), so don't ship `content` for them at all. Microblog keeps a short
+        # excerpt because the text *is* the post.
         rows = db.list_timeline(
             cfg(), timeline_types, status=status, limit=per, offset=start,
             excerpt_chars=_excerpt_chars(),
@@ -818,8 +817,8 @@ async def tag_complete(q: str = ""):
 
 @app.get("/api/search")
 async def search_web(q: str = ""):
-    """Web search via SearXNG, for the notes editor's inline link-insert
-    panel. Returns up to 8 {title, url, content} results."""
+    """Web search via SearXNG, for the editor's inline link-insert panel.
+    Returns up to 8 {title, url, content} results."""
     q = (q or "").strip()
     if not q:
         return JSONResponse({"error": "empty query"}, status_code=400)

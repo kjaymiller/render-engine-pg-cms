@@ -59,11 +59,11 @@ from render_engine_pg_cms.main import VALID_STATUSES
 MAX_REPEAT = 20
 
 # Timeline types the site's `index` renders (main.py).
-TIMELINE_TYPES = ("microblog", "blog", "notes")
+TIMELINE_TYPES = ("microblog", "blog")
 # Types whose body still ships on the timeline/list (main.py keeps the
-# excerpt only for microblog/notes; blog/notes timeline cards omit it).
-TIMELINE_KEEPS_BODY = {"microblog", "notes"}
-LIST_KEEPS_BODY = {"microblog", "notes"}
+# excerpt only for microblog; blog timeline cards omit it).
+TIMELINE_KEEPS_BODY = {"microblog"}
+LIST_KEEPS_BODY = {"microblog"}
 
 
 # A DSN can hide in a psycopg error message (e.g. a connect failure echoes

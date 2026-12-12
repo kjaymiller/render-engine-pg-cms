@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "pg-cms quick capture",
   "version": "0.1.1",
-  "description": "Send the current tab to render-engine pg-cms for a quick microblog, notes, or blog entry.",
+  "description": "Send the current tab to render-engine pg-cms for a quick microblog or blog entry.",
   "browser_specific_settings": {
     "gecko": {
       "id": "pg-cms-quick-capture@kjaymiller.dev"

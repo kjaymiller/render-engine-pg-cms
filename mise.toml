@@ -106,7 +106,7 @@ fi
 [tasks.docs]
 description = "Build the static docs site into docs-site/output/"
 dir = "docs-site"
-run = "uv run --with 'render-engine[cli]' --with render-engine-markdown render-engine build"
+run = "uv run python build.py"
 
 [tasks.docs-serve]
 description = "Serve the built docs over HTTP for local preview"

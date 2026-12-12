@@ -130,7 +130,7 @@ Not LLM-backed — fuzzy-matches `text` against the existing tag library (`pg_tr
 
 ### `GET /api/search?q=<query>`
 
-Proxies a search to the configured SearXNG instance (`SEARXNG_URL`). Used by the notes editor's inline "search the web" panel to find a source and insert it as a markdown link.
+Proxies a search to the configured SearXNG instance (`SEARXNG_URL`). Used by the editor's inline "search the web" panel to find a source and insert it as a markdown link.
 
 Response: `{"results": [{"title": "...", "url": "...", "content": "..."}, ...]}` (up to 8). 400 on an empty query, 502 if SearXNG is unreachable or returns something unusable.
 

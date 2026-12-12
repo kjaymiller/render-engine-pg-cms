@@ -116,8 +116,8 @@ def _select_clause(
 
     `omit_content=True` drops the `content` column entirely (`'' AS
     content`) for views that never render a body (e.g. the timeline's blog
-    and notes cards). The metalink column stays present but empty so row
-    shape and ordering are unchanged.
+    cards). The metalink column stays present but empty so row shape and
+    ordering are unchanged.
 
     `excerpt_chars=None` (internal, unbounded callers) selects everything
     so extraction/migration paths still see complete rows.
@@ -279,7 +279,7 @@ def list_records(
     so templates can distinguish an excerpt from a complete body.
 
     `omit_content=True` drops the body entirely (empty string) for views
-    that render no body at all, like the timeline's blog/notes cards.
+    that render no body at all, like the timeline's blog cards.
     """
     if not ct.table:
         return []
@@ -342,8 +342,8 @@ def list_timeline(
     so the merged page ships excerpts instead of every post's full body.
 
     `omit_content_types` names types whose body is never needed on this
-    page (the timeline renders only titles + descriptions for blogs/notes),
-    so the DB doesn't ship that column at all for those types.
+    page (the timeline renders only titles + descriptions for blogs), so the
+    DB doesn't ship that column at all for those types.
     """
     names = type_names or list(cfg.content_types.keys())
     omit = omit_content_types or set()

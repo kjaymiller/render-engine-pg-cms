@@ -16,10 +16,10 @@ One key per content type. Value is either a single SQL statement or a list of st
 microblog = "INSERT INTO microblog (slug, content, date) VALUES ({slug}, {content}, {date});"
 
 # Multi-statement form for tag-related joins:
-notes = [
-  "INSERT INTO notes (slug, title, content, date) VALUES ({slug}, {title}, {content}, {date});",
+articles = [
+  "INSERT INTO articles (slug, title, content, date) VALUES ({slug}, {title}, {content}, {date});",
   "INSERT INTO tags (name) VALUES ({name}) ON CONFLICT DO NOTHING;",
-  "INSERT INTO notes_tags (notes_id, tag_id) SELECT (SELECT id FROM notes WHERE slug = {slug}), (SELECT id FROM tags WHERE name = {name});",
+  "INSERT INTO articles_tags (article_id, tag_id) SELECT (SELECT id FROM articles WHERE slug = {slug}), (SELECT id FROM tags WHERE name = {name});",
 ]
 ```
 
@@ -77,4 +77,4 @@ Tags get a comma-separated `<input>` plus AI "Suggest" + chip-toggle UI when sup
 
 ## Timeline membership
 
-Only `microblog`, `blog`, `notes` show on the home timeline. Other types still get `/c/<name>` list/edit pages. Edit `TIMELINE_TYPES` in `main.py` to change.
+Only `microblog` and `blog` show on the home timeline. Other types still get `/c/<name>` list/edit pages. Edit `TIMELINE_TYPES` in `main.py` to change.

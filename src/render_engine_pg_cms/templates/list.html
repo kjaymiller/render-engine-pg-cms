@@ -11,7 +11,7 @@
   <div class="flash flash-{{ flash_level }}">{{ flash }}</div>
 {% endif %}
 
-{% if ct.name in ("microblog", "blog", "notes") %}
+{% if ct.name in ("microblog", "blog") %}
   <nav class="tl-status" aria-label="Status">
     {% for s, label in (("all", "All"), ("published", "Published"), ("drafts", "Drafts"), ("scheduled", "Scheduled")) %}
       <a class="tl-status-link {{ 'is-active' if status == s else '' }}"
@@ -95,41 +95,6 @@
   {% endfor %}
 </div>
 {% if syndication_enabled %}{{ publish_social_modal_root(masto_limit, bsky_limit) }}{% endif %}
-{% elif ct.name == "notes" %}
-<div class="card-grid">
-  {% for r in records %}
-  <article class="card">
-    {% if r.image_url %}
-      <a class="card-img" href="/c/{{ ct.name }}/{{ r.id }}">
-        <img src="{{ r.image_url }}" alt="" loading="lazy">
-      </a>
-    {% endif %}
-    <div class="card-body">
-      <h3 class="card-title">
-        <a href="/c/{{ ct.name }}/{{ r.id }}">
-          {{ r.title or r.slug or "(untitled)" }}
-        </a>
-      </h3>
-      {% if r.description %}
-        <p class="card-desc">{{ r.description }}</p>
-      {% elif r.content %}
-        <p class="card-desc">{{ r.content | truncate(140) }}</p>
-      {% endif %}
-      <div class="card-meta">
-        <span class="muted">{{ (r.date or r.created_at).strftime("%Y-%m-%d") if (r.date or r.created_at) else "" }}</span>
-        <span class="muted">#{{ r.id }}</span>
-      </div>
-      <div class="card-actions row-actions">
-        <a href="/c/{{ ct.name }}/{{ r.id }}">Edit</a>
-        <form method="post" action="/c/{{ ct.name }}/{{ r.id }}/delete"
-              onsubmit="return confirm('Delete this record?');">
-          <button type="submit" class="danger">Delete</button>
-        </form>
-      </div>
-    </div>
-  </article>
-  {% endfor %}
-</div>
 {% else %}
 <div class="table-scroll">
 <table class="records">

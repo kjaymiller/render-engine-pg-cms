@@ -8,6 +8,15 @@ tags / GitHub releases.
 
 ## [Unreleased]
 
+### Changed
+- Removed the built-in `notes` content type from defaults, templates, the
+  browser extension, and diagnostics. The home timeline now includes only
+  `microblog` and `blog`; other configured content types still get `/c/<name>`
+  list/edit pages.
+- Updated the docs-site builder and `mise run docs` to use the new
+  render-engine project API (`docs-site/build.py`) after the `render-engine[cli]`
+  extra was removed upstream.
+
 ### Added
 - `mise run timing` runs `scripts/timing_diagnostic.py` against the real
   database and reports, per page shape, the time spent on connection

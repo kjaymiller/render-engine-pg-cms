@@ -1,7 +1,7 @@
 """Thin client for a SearXNG instance (https://docs.searxng.org).
 
-Backs the notes editor's inline "search the web" panel — look up a source
-and insert it as a markdown link without leaving the editor.
+Backs the editor's inline "search the web" panel — look up a source and
+insert it as a markdown link without leaving the editor.
 
 Config (env vars, wired through Config):
   SEARXNG_URL — default https://search.kjaymiller.dev
