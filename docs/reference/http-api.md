@@ -124,7 +124,7 @@ Response: `{"description": "...", "source": "ai"}`. 503 with `{"description": ""
 | ------ | ---- | -------------------- |
 | `text` | form | Required. Post body. |
 
-Not LLM-backed — fuzzy-matches `text` against the existing tag library (`pg_trgm` word similarity). Response: `{"suggestions": [{"tag": "...", "known": true}, ...], "source": "library"}`. 500 on a database error — no fallback.
+Not LLM-backed — fuzzy-matches `text` against the existing tag library. Response: `{"suggestions": [{"tag": "...", "known": true}, ...], "source": "library"}`. 500 on a storage error — no fallback.
 
 ## Web search
 
@@ -162,7 +162,7 @@ Errors use standard status codes with `{"detail": "..."}` bodies:
 
 | Code | Cause                                                          |
 | ---- | -------------------------------------------------------------- |
-| 400  | Malformed payload (bad ISO date, `tags` not a list) or DB error. |
+| 400  | Malformed payload (bad ISO date, `tags` not a list) or storage error. |
 | 401  | Missing or invalid bearer token.                                 |
 | 404  | Unknown content type or record id.                               |
 | 502  | GitHub workflow dispatch failed.                                 |

@@ -3,6 +3,7 @@
 Bearer-token auth via `CMS_API_TOKEN`. All routes return JSON.
 Mounted under /api/v1 from main.py.
 """
+
 from __future__ import annotations
 
 import hmac
@@ -10,14 +11,14 @@ import os
 from datetime import datetime
 from typing import Any
 
-import psycopg
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 
 from . import db
-from .bluesky import BlueskyError, post_status as post_to_bluesky_api
+from .bluesky import BlueskyError
+from .bluesky import post_status as post_to_bluesky_api
 from .config import ContentType
-from .github import GitHubError, trigger_publish
 from .mastodon import MastodonError, build_status_text, post_status
+from .publisher import PublishError, trigger_publish
 
 router = APIRouter(prefix="/api/v1")
 
@@ -33,7 +34,7 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
     expected = _expected_token()
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Missing bearer token.")
-    given = authorization[len("Bearer "):]
+    given = authorization[len("Bearer ") :]
     if not hmac.compare_digest(given, expected):
         raise HTTPException(401, "Invalid token.")
 
@@ -41,6 +42,7 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
 # Lazy import of cfg() to avoid a circular import with main.py.
 def _cfg():
     from .main import cfg
+
     return cfg()
 
 
@@ -100,6 +102,7 @@ def list_content_types() -> dict:
         "content_types": [
             {
                 "name": ct.name,
+                "path": ct.path,
                 "table": ct.table,
                 "columns": ct.primary_columns,
                 "has_tags": ct.has_tags,
@@ -126,7 +129,7 @@ def list_records(
 
 
 @router.get("/c/{name}/{record_id}", dependencies=[Depends(require_token)])
-def get_record(name: str, record_id: int) -> dict:
+def get_record(name: str, record_id: str) -> dict:
     ct = _ct(name)
     row = db.get_record(_cfg(), ct, record_id)
     if row is None:
@@ -143,33 +146,26 @@ def create_record(name: str, payload: dict = Body(...)) -> dict:
     ct = _ct(name)
     values, tags = _coerce_values(payload, ct)
     try:
-        db.create_record(_cfg(), ct, values, tags or [])
-    except psycopg.Error as exc:
+        created = db.create_record(_cfg(), ct, values, tags or [])
+    except db.StorageError as exc:
         raise HTTPException(400, _db_error(exc))
-    # The configured INSERT doesn't return ids, so look up by slug if present.
-    created = None
-    slug = values.get("slug")
-    if slug:
-        rows = [r for r in db.list_records(_cfg(), ct) if r.get("slug") == slug]
-        if rows:
-            created = db.get_record(_cfg(), ct, rows[0]["id"])
     # Fire the same auto-publish debounce the form handler uses.
     from .main import schedule_autopublish
-    schedule_autopublish(values)
-    return {"created": created or values}
+
+    schedule_autopublish(created)
+    return {"created": created}
 
 
 @router.patch("/c/{name}/{record_id}", dependencies=[Depends(require_token)])
-def update_record(
-    name: str, record_id: int, payload: dict = Body(...)
-) -> dict:
+def update_record(name: str, record_id: str, payload: dict = Body(...)) -> dict:
     ct = _ct(name)
     values, tags = _coerce_values(payload, ct, allow_draft=False)
     try:
         db.update_record(_cfg(), ct, record_id, values, tags)
-    except psycopg.Error as exc:
+    except db.StorageError as exc:
         raise HTTPException(400, _db_error(exc))
     from .main import schedule_autopublish
+
     schedule_autopublish(values)
     row = db.get_record(_cfg(), ct, record_id)
     if row is None:
@@ -182,11 +178,11 @@ def update_record(
     status_code=204,
     dependencies=[Depends(require_token)],
 )
-def delete_record(name: str, record_id: int) -> None:
+def delete_record(name: str, record_id: str) -> None:
     ct = _ct(name)
     try:
         db.delete_record(_cfg(), ct, record_id)
-    except psycopg.Error as exc:
+    except db.StorageError as exc:
         raise HTTPException(400, _db_error(exc))
 
 
@@ -195,7 +191,9 @@ def delete_record(name: str, record_id: int) -> None:
     dependencies=[Depends(require_token)],
 )
 def syndicate(
-    name: str, record_id: int, payload: dict = Body(default={}),
+    name: str,
+    record_id: str,
+    payload: dict = Body(default={}),
 ) -> dict:
     ct = _ct(name)
     record = db.get_record(_cfg(), ct, record_id)
@@ -211,6 +209,7 @@ def syndicate(
         raise HTTPException(400, "Set `mastodon: true` and/or `bluesky: true`.")
 
     from .main import _pick_image
+
     image_url, alt = _pick_image(ct.name, record)
     out: dict = {"mastodon": None, "bluesky": None, "errors": {}}
 
@@ -231,7 +230,10 @@ def syndicate(
         else:
             try:
                 b = post_to_bluesky_api(
-                    _cfg(), text, image_url=image_url, image_alt=alt,
+                    _cfg(),
+                    text,
+                    image_url=image_url,
+                    image_alt=alt,
                 )
                 if b.get("url"):
                     db.set_bluesky_url(_cfg(), ct, record_id, b["url"])
@@ -246,14 +248,15 @@ def syndicate(
 def publish() -> dict:
     try:
         trigger_publish(_cfg())
-    except GitHubError as exc:
+    except PublishError as exc:
         raise HTTPException(502, str(exc))
     from .main import _mark_publish_dispatched
+
     _mark_publish_dispatched()
     return {"dispatched": True}
 
 
-def _db_error(exc: psycopg.Error) -> str:
+def _db_error(exc: Exception) -> str:
     diag = getattr(exc, "diag", None)
     if diag is not None and getattr(diag, "message_primary", None):
         return diag.message_primary

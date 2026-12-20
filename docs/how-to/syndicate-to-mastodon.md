@@ -17,11 +17,7 @@ MASTODON_VISIBILITY=public        # optional: unlisted | private | direct
 
 Generate a token in Mastodon → **Preferences → Development → New application**. Scope: `write:statuses` (and `write:media` if you syndicate images).
 
-Apply the migration that adds `mastodon_url`:
-
-```bash
-mise run load-sql sql/mastodon_migration.sql
-```
+The returned URL is stored as `mastodon_url` in the post's frontmatter — no migration needed.
 
 ## Posting from the edit page
 

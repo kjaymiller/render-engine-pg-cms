@@ -24,7 +24,6 @@ Goal-oriented instructions for things you already know you want to do.
 - [Upload images](how-to/upload-images.md)
 - [Trigger a publish](how-to/trigger-a-publish.md)
 - [Use the JSON API](how-to/use-the-json-api.md)
-- [Apply a database migration](how-to/apply-a-migration.md)
 - [Install the browser extension](how-to/install-the-extension.md)
 
 ## Reference — facts to look up
@@ -35,7 +34,6 @@ Dry, complete technical descriptions.
 - [pyproject.toml schema](reference/pyproject-schema.md)
 - [HTTP API](reference/http-api.md)
 - [CLI recipes (mise tasks)](reference/cli-recipes.md)
-- [Database schema and migrations](reference/database-schema.md)
 
 ## Explanation — why it works this way
 

@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "render-engine-pg-cms"
 dynamic = ["version"]
-description = "CMS web app for render-engine sites backed by PostgreSQL"
+description = "File-backed CMS web app for render-engine sites"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "jinja2>=3.1",
   "python-multipart>=0.0.9",
-  "psycopg[binary]>=3.2",
+  "python-frontmatter>=1.1.0",
   "httpx>=0.27",
   "python-dotenv>=1.0",
   "markdown-it-py>=3.0",

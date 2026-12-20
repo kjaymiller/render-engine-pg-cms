@@ -5,7 +5,7 @@ description: "Why the CMS only fires workflow_dispatch and uses a trailing-edge 
 
 # Publishing model
 
-The CMS never builds pages. It writes to Postgres and asks GitHub Actions to rebuild the site. There are two reasons.
+The CMS never builds pages. It writes markdown files and asks GitHub Actions to rebuild the site. There are two reasons.
 
 **Render-engine builds belong in CI.** The site has its own dependencies, its own templates, its own theme assets. Coupling the CMS process to those would mean carrying a duplicate environment on every deploy box. GitHub Actions already runs the canonical build; `workflow_dispatch` is the right hook.
 
@@ -21,9 +21,9 @@ The window default of 60s is tuned to the expected editing cadence: short enough
 
 ## Draft gating via `date`
 
-A post with `date` in the future is a draft. The auto-publisher checks the column and skips publishing for future-dated records. That means you can save freely while a post is embargoed; the deploy fires only when the `date` passes (or you save again past that point).
+A post with `date` in the future is a draft. The auto-publisher checks the field and skips publishing for future-dated records. That means you can save freely while a post is embargoed; the deploy fires only when the `date` passes (or you save again past that point).
 
-Types without a `date` column (e.g. `conferences`) always publish — the assumption being that those tables are reference data, not posts.
+Types without a `date` field always publish — the assumption being that they're reference data, not posts.
 
 ## Failure mode
 

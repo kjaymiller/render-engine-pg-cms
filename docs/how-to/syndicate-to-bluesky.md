@@ -18,11 +18,7 @@ SITE_BASE_URL=https://your-site.example
 
 Create an app password at **Bluesky Settings → App Passwords** (don't use your account password). `SITE_BASE_URL` is needed so relative `image_url` values resolve.
 
-Apply the migration:
-
-```bash
-mise run load-sql sql/bluesky_migration.sql
-```
+The returned URL is stored as `bluesky_url` in the post's frontmatter — no migration needed.
 
 ## Posting
 

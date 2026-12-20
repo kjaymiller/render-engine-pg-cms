@@ -15,12 +15,7 @@ SITE_BASE_URL=https://your-site.example
 WEBMENTION_URL_TEMPLATE={base}/{type}/{slug}.html   # default; trailing-slash sites use {base}/{type}/{slug}/
 ```
 
-Apply the migrations:
-
-```bash
-mise run load-sql sql/webmentions_migration.sql        # webmentions_count, webmentions_synced_at
-mise run load-sql sql/webmention_types_migration.sql   # webmentions_types jsonb
-```
+Counts are stored in the post's frontmatter (`webmentions_count`, `webmentions_types`, `webmentions_synced_at`) — no migration needed.
 
 ## Sync the whole site
 

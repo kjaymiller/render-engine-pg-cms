@@ -1,36 +1,36 @@
 ---
 title: "Architecture"
-description: "How the CMS is put together and why it's pyproject-driven instead of schema-aware."
+description: "How the file-backed CMS is put together."
 ---
 
 # Architecture
 
-The CMS is a single FastAPI process. It owns no schema, defines no content models, and never builds pages. Everything it knows about the site comes from the site's own `pyproject.toml`. That decision is the spine of the design — almost every other choice falls out of it.
+The CMS is a single FastAPI process. It owns no database and no schema. Content is read from and written to markdown files with YAML frontmatter under the site's `content` directory.
 
-## Why `pyproject.toml` is the source of truth
+## The content path is the source of truth
 
-Render-engine sites already declare their Postgres tables in `[tool.render-engine.pg.insert_sql]` / `[tool.render-engine.pg.read_sql]`. The build pipeline uses those statements to load static content into the DB. If the CMS duplicated that schema in its own models, the two would drift the moment you added a column.
+`CONTENT_PATH` points at the render-engine site's content directory. Each content type maps to a subdirectory (the `blog` type uses the content root). A record's `id` is its filename stem, and its public URL slug lives in the frontmatter `slug` field.
 
-So the CMS reads the same SQL the site does and infers the form from it. Add a column to the site → restart the CMS → the column appears in the edit form. There's no code change, no migration in this repo, no reason to keep two views in sync.
+This keeps the CMS and the static build in lockstep: the same files the CMS edits are the files render-engine renders. There is no import/export step and no second copy of the content to drift.
 
-The cost: the CMS has to parse SQL well enough to learn the column list and pick a "primary insert" when multiple statements are involved (the rules are in [reference/pyproject-schema.md](../reference/pyproject-schema.md)). And there's no explicit *update* SQL — the CMS generates `UPDATE ... SET ... WHERE id = ...` from the primary INSERT's columns.
+The trade-off is that the CMS no longer infers form fields from SQL. Content types are declared in `config.py` (defaults for `blog`, `microblog`, and `notes`) and can be overridden with the `CONTENT_TYPES` env var or a `[tool.render-engine.cms.content_types]` table in the site's `pyproject.toml`.
 
 ## What lives where
 
 | File                                  | Purpose                                                |
 | ------------------------------------- | ------------------------------------------------------ |
-| `src/render_engine_pg_cms/main.py`    | FastAPI app + every route                              |
-| `src/render_engine_pg_cms/config.py`  | Env loading + `pyproject.toml` parsing                 |
-| `src/render_engine_pg_cms/db.py`      | psycopg helpers                                        |
+| `src/render_engine_pg_cms/main.py`    | FastAPI app + every browser-facing route              |
+| `src/render_engine_pg_cms/api.py`     | JSON REST API under `/api/v1` (bearer-token auth)     |
+| `src/render_engine_pg_cms/config.py`  | Env loading + content-type definitions                |
+| `src/render_engine_pg_cms/db.py`      | Markdown-file content store (same API as the old SQL layer) |
 | `src/render_engine_pg_cms/webmention.py` | webmention.io client + sync loop                    |
-| `src/render_engine_pg_cms/azure_blob.py` | Azure upload + URL builder                          |
+| `src/render_engine_pg_cms/azure_blob.py` | Azure upload + URL builder                         |
 | `src/render_engine_pg_cms/image_optimize.py` | Pillow resize + re-encode                       |
 | `src/render_engine_pg_cms/llm.py`     | Chat-completions-compatible LLM client (slug/description) |
-| `src/render_engine_pg_cms/mastodon.py`/`bluesky.py` | API clients for syndication              |
+| `src/render_engine_pg_cms/mastodon.py`/`bluesky.py` | API clients for syndication          |
 | `src/render_engine_pg_cms/github.py`  | `workflow_dispatch` trigger                            |
 | `src/render_engine_pg_cms/templates/` | Jinja2 views                                           |
 | `src/render_engine_pg_cms/static/`    | Hand-written, themed CSS                               |
-| `sql/`                                | Idempotent migrations for CMS-owned columns            |
 
 ## No auth
 

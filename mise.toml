@@ -11,7 +11,7 @@ fnox = "latest"
 age = "latest"
 
 [env]
-# Load .env for non-secret config (SITE_PYPROJECT, GITHUB_REPO, MASTODON_INSTANCE, etc.).
+# Load .env for non-secret config (CONTENT_PATH, GITHUB_REPO, MASTODON_INSTANCE, etc.).
 # Secrets come from fnox, not here.
 _.file = ".env"
 
@@ -64,18 +64,6 @@ if [ $rc -eq 5 ]; then echo "→ no tests collected"; exit 0; fi
 exit $rc
 """
 
-[tasks.explain]
-description = "Time + EXPLAIN ANALYZE the list/timeline reads (extra args passed through)"
-shell = "bash -c"
-usage = 'arg "[args]..." var=#true'
-run = '''fnox exec -- uv run python scripts/explain_timeline.py ${usage_args:-}'''
-
-[tasks.timing]
-description = "Attribute render time to connect/handshake vs query (extra args passed through)"
-shell = "bash -c"
-usage = 'arg "[args]..." var=#true'
-run = '''fnox exec -- uv run python scripts/timing_diagnostic.py ${usage_args:-}'''
-
 [tasks.lock]
 description = "Update locked dependencies"
 run = "uv lock --upgrade"
@@ -83,12 +71,6 @@ run = "uv lock --upgrade"
 [tasks.clean]
 description = "Drop and recreate the venv"
 run = "rm -rf .venv"
-
-[tasks.load-sql]
-description = "Run a SQL file against the content database (e.g. `mise run load-sql sql/mastodon_migration.sql`)"
-shell = "bash -c"
-usage = 'arg "<file>"'
-run = '''fnox exec -- sh -c 'psql "$CONNECTION_STRING" -f "$1"' _ "$usage_file"'''
 
 [tasks.backport-syndication]
 description = "Backport mastodon_url / bluesky_url for existing records (dry run; pass `apply` to write)"

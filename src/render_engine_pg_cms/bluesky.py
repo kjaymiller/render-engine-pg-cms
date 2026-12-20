@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -144,7 +144,7 @@ def post_status(
     record: dict[str, Any] = {
         "$type": "app.bsky.feed.post",
         "text": text,
-        "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "createdAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     }
     facets = _build_facets(text)
     if facets:

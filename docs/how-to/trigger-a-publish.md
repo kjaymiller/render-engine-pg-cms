@@ -5,7 +5,7 @@ description: "Fire the GitHub Actions workflow that rebuilds the site, manually 
 
 # Trigger a publish
 
-The CMS never builds pages itself — it only writes to the database and fires `workflow_dispatch` on a GitHub Actions workflow. For the why, see [explanation/publishing-model.md](../explanation/publishing-model.md).
+The CMS never builds pages itself — it only writes markdown files and fires `workflow_dispatch` on a GitHub Actions workflow. For the why, see [explanation/publishing-model.md](../explanation/publishing-model.md).
 
 ## One-time setup
 

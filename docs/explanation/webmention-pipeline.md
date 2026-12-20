@@ -9,7 +9,7 @@ The CMS doesn't receive webmentions directly. It caches counts that webmention.i
 
 ## Why caching, not live fetching
 
-The site's public post pages render webmention chips ("♥ 12 · 🔁 3 · 💬 2") inline. If those numbers required a webmention.io fetch on every page render, the site would be slow and rate-limited. So the CMS pulls the counts on a schedule and writes them back to Postgres. The render-engine templates then read from the database — no client-side fetch, no deploy-time API call.
+The site's public post pages render webmention chips ("♥ 12 · 🔁 3 · 💬 2") inline. If those numbers required a webmention.io fetch on every page render, the site would be slow and rate-limited. So the CMS pulls the counts on a schedule and writes them back into the posts' markdown frontmatter. The render-engine templates then read from the content files — no client-side fetch, no deploy-time API call.
 
 The trade-off: counts can be up to `WEBMENTION_SYNC_INTERVAL` (default 6h) stale. For a personal site, that's fine. The auto-loop plus a manual **Sync now** button covers both the steady state and "I want to see this *now*."
 
@@ -21,7 +21,7 @@ Manual syncs ignore the age filter — if you specifically asked for a full sync
 
 ## Startup-stampede avoidance
 
-Restarting the server 10 minutes after a sync shouldn't immediately re-poll webmention.io. So the loop reads `MAX(webmentions_synced_at)` across the syndicated tables and waits `max(0, interval - elapsed)` before the first run. A restart inside the interval is essentially a no-op.
+Restarting the server 10 minutes after a sync shouldn't immediately re-poll webmention.io. So the loop scans the syndicated content files for the latest `webmentions_synced_at` and waits `max(0, interval - elapsed)` before the first run. A restart inside the interval is essentially a no-op.
 
 ## Target filter
 

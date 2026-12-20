@@ -1,62 +1,93 @@
-"""Load render-engine CMS config from the site's pyproject.toml."""
+"""Load CMS configuration.
+
+The CMS is file-backed: content lives as markdown files with YAML
+frontmatter under ``CONTENT_PATH`` (the site's ``content`` directory).
+Each content type maps to a subdirectory of that path (``blog`` uses the
+content root itself).  No database or ``[tool.render-engine.pg]`` SQL is
+required.
+"""
+
 from __future__ import annotations
 
+import json
 import os
-import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
-# {placeholder} → %(placeholder)s, so psycopg can bind named params.
-_PLACEHOLDER = re.compile(r"\{(\w+)\}")
-
-
-def _convert(sql: str) -> tuple[str, list[str]]:
-    params: list[str] = []
-
-    def sub(match: re.Match[str]) -> str:
-        name = match.group(1)
-        if name not in params:
-            params.append(name)
-        return f"%({name})s"
-
-    return _PLACEHOLDER.sub(sub, sql), params
+# Default content types for a render-engine site laid out like:
+#
+#   content/
+#     *.md           -> blog
+#     microblog/*.md -> microblog
+#     notes/*.md     -> notes
+#
+# Override with the CONTENT_TYPES env var (JSON) or a
+# [tool.render-engine.cms] table in the site's pyproject.toml.
+DEFAULT_CONTENT_TYPES: dict[str, dict] = {
+    "blog": {
+        "path": ".",
+        "fields": [
+            "slug",
+            "title",
+            "content",
+            "description",
+            "external_link",
+            "image_url",
+            "date",
+        ],
+        "has_tags": True,
+    },
+    "microblog": {
+        "path": "microblog",
+        "fields": ["slug", "content", "external_link", "image_url", "date"],
+        "has_tags": True,
+    },
+    "notes": {
+        "path": "notes",
+        "fields": ["slug", "title", "content", "date"],
+        "has_tags": True,
+    },
+}
 
 
 @dataclass
 class ContentType:
+    """A directory of markdown files managed by the CMS."""
+
     name: str
-    # All INSERT statements from config. Order is not assumed to be meaningful.
-    insert_statements: list[tuple[str, list[str]]] = field(default_factory=list)
-    # The primary insert (INSERT INTO <name>) — drives form fields and UPDATE.
-    primary_insert: tuple[str, list[str]] | None = None
-    # INSERT INTO tags (...) — upserts tag names.
-    tag_insert: tuple[str, list[str]] | None = None
-    # INSERT INTO <name>_tags (...) — links record to tags.
-    join_insert: tuple[str, list[str]] | None = None
-    # Primary table name, == name once classified.
-    table: str = ""
-    # SELECT statement for listing records.
-    read_sql: str = ""
+    # Directory relative to Config.content_path ("." means the root).
+    path: str = "."
+    # Fields shown in the edit form, in order.
+    fields: list[str] = field(default_factory=list)
+    has_tags: bool = False
 
     @property
     def primary_columns(self) -> list[str]:
-        return list(self.primary_insert[1]) if self.primary_insert else []
+        """Back-compat name used by templates/API for the edit fields."""
+        return list(self.fields)
 
     @property
-    def has_tags(self) -> bool:
-        return self.join_insert is not None
+    def table(self) -> str:
+        """Back-compat name used by templates/API; files have no table."""
+        return self.name
 
 
 @dataclass
 class Config:
-    connection_string: str
-    content_types: dict[str, ContentType]
+    content_types: dict[str, ContentType] = field(default_factory=dict)
+    # Root directory holding the site's markdown content.
+    content_path: Path = Path("content")
+    # Retained for legacy one-off tools; the CMS itself no longer uses it.
+    connection_string: str = ""
     github_token: str = ""
     github_repo: str = ""
     github_workflow: str = "publish.yml"
     github_ref: str = "main"
+    # Local site publisher (used by the homelab deployment). When set, it
+    # takes precedence over the GitHub Actions publisher.
+    publish_url: str = ""
+    publish_token: str = ""
     mastodon_instance: str = ""
     mastodon_access_token: str = ""
     mastodon_default_visibility: str = "public"
@@ -67,8 +98,6 @@ class Config:
     webmention_io_token: str = ""
     # URL template for building the public post URL from a record.
     # Placeholders: {base}, {type}, {slug}
-    # Default matches render-engine's default .html page suffix; override
-    # with WEBMENTION_URL_TEMPLATE if your site uses trailing-slash routes.
     webmention_url_template: str = "{base}/{type}/{slug}.html"
     # Azure Blob Storage (for drag-drop image uploads)
     azure_storage_connection_string: str = ""
@@ -87,60 +116,84 @@ class Config:
     searxng_url: str = "https://search.kjaymiller.dev"
 
 
-_TABLE_RE = re.compile(r"INSERT\s+INTO\s+(\w+)", re.IGNORECASE)
+def _content_types_from_mapping(raw: dict) -> dict[str, ContentType]:
+    out: dict[str, ContentType] = {}
+    for name, spec in raw.items():
+        if isinstance(spec, str):
+            spec = {"path": spec}
+        spec = dict(spec or {})
+        out[name] = ContentType(
+            name=name,
+            path=str(spec.get("path", name)),
+            fields=list(spec.get("fields") or []),
+            has_tags=bool(spec.get("has_tags", spec.get("tags", False))),
+        )
+    return out
+
+
+def _resolve_content_path(pyproject_path: Path | None) -> Path:
+    explicit = os.environ.get("CONTENT_PATH") or os.environ.get("SITE_CONTENT_PATH")
+    if explicit:
+        return Path(explicit).expanduser()
+
+    site_pyproject = os.environ.get("SITE_PYPROJECT")
+    if site_pyproject:
+        return Path(site_pyproject).expanduser().resolve().parent / "content"
+    if pyproject_path is not None:
+        return pyproject_path.expanduser().resolve().parent / "content"
+    return Path.cwd() / "content"
 
 
 def load_config(pyproject_path: Path | None = None) -> Config:
+    """Build Config from environment + optional site pyproject.
+
+    Content type definitions are resolved in this order:
+
+    1. ``CONTENT_TYPES`` env var (JSON object), if set.
+    2. ``[tool.render-engine.cms.content_types]`` in the site pyproject.
+    3. ``DEFAULT_CONTENT_TYPES`` (blog/microblog/notes).
+    """
     pyproject_path = pyproject_path or Path(
         os.environ.get("SITE_PYPROJECT", "pyproject.toml")
     )
-    with pyproject_path.open("rb") as f:
-        data = tomllib.load(f)
 
-    pg = data.get("tool", {}).get("render-engine", {}).get("pg", {})
-    insert_block = pg.get("insert_sql", {})
-    read_block = pg.get("read_sql", {})
+    raw_types: dict | None = None
+    env_types = os.environ.get("CONTENT_TYPES")
+    if env_types:
+        raw_types = json.loads(env_types)
+    else:
+        try:
+            with pyproject_path.open("rb") as f:
+                data = tomllib.load(f)
+            cms_cfg = data.get("tool", {}).get("render-engine", {}).get("cms", {})
+            raw_types = cms_cfg.get("content_types")
+            if raw_types is None and cms_cfg.get("content_path"):
+                os.environ.setdefault(
+                    "CONTENT_PATH",
+                    str(pyproject_path.parent / cms_cfg["content_path"]),
+                )
+        except FileNotFoundError:
+            pass
 
-    content_types: dict[str, ContentType] = {}
-    for name, statements in insert_block.items():
-        if isinstance(statements, str):
-            statements = [statements]
-        ct = ContentType(name=name)
-        for stmt in statements:
-            converted, params = _convert(stmt)
-            ct.insert_statements.append((converted, params))
-            m = _TABLE_RE.search(converted)
-            table = m.group(1).lower() if m else ""
-            if table == name.lower():
-                ct.primary_insert = (converted, params)
-                ct.table = m.group(1)
-            elif table == "tags":
-                ct.tag_insert = (converted, params)
-            elif table == f"{name.lower()}_tags":
-                ct.join_insert = (converted, params)
-        # Fallback: if no INSERT matched the content type name, treat the
-        # first statement as primary so misnamed configs still work.
-        if ct.primary_insert is None and ct.insert_statements:
-            first_stmt, first_params = ct.insert_statements[0]
-            ct.primary_insert = (first_stmt, first_params)
-            m = _TABLE_RE.search(first_stmt)
-            if m:
-                ct.table = m.group(1)
-        ct.read_sql = read_block.get(name, "")
-        content_types[name] = ct
+    content_types = _content_types_from_mapping(
+        raw_types if raw_types is not None else DEFAULT_CONTENT_TYPES
+    )
 
     return Config(
-        connection_string=os.environ["CONNECTION_STRING"],
         content_types=content_types,
+        content_path=_resolve_content_path(pyproject_path),
+        connection_string=os.environ.get("CONNECTION_STRING", ""),
         github_token=os.environ.get("GITHUB_TOKEN", ""),
         github_repo=os.environ.get("GITHUB_REPO", ""),
         github_workflow=os.environ.get("GITHUB_WORKFLOW", "publish.yml"),
         github_ref=os.environ.get("GITHUB_REF", "main"),
+        publish_url=os.environ.get("PUBLISH_URL", "").rstrip("/"),
+        publish_token=(
+            os.environ.get("PUBLISH_TOKEN", "") or os.environ.get("CMS_API_TOKEN", "")
+        ),
         mastodon_instance=os.environ.get("MASTODON_INSTANCE", "").rstrip("/"),
         mastodon_access_token=os.environ.get("MASTODON_ACCESS_TOKEN", "").strip(),
-        mastodon_default_visibility=os.environ.get(
-            "MASTODON_VISIBILITY", "public"
-        ),
+        mastodon_default_visibility=os.environ.get("MASTODON_VISIBILITY", "public"),
         site_base_url=os.environ.get("SITE_BASE_URL", "").rstrip("/"),
         bluesky_handle=os.environ.get("BLUESKY_HANDLE", ""),
         bluesky_app_password=os.environ.get("BLUESKY_APP_PASSWORD", "").strip(),

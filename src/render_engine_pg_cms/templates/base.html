@@ -349,7 +349,7 @@
                 }
               }
             } else if (!this.configured) {
-              this.titleText = "Set GITHUB_TOKEN and GITHUB_REPO to enable publishing";
+              this.titleText = "Set PUBLISH_URL or GITHUB_TOKEN/GITHUB_REPO to enable publishing";
             }
             // 15s while a workflow is in flight; 5 minutes otherwise. Each
             // poll hits the GitHub API server-side, so flat 15s polling

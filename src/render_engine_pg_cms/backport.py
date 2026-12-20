@@ -20,8 +20,6 @@ from html.parser import HTMLParser
 from typing import Any
 
 import httpx
-import psycopg
-from psycopg.rows import dict_row
 
 from . import db
 from .config import Config, ContentType, load_config
@@ -230,15 +228,10 @@ def _bsky_url_for(cfg: Config, post: dict) -> str:
 # ---------- Driver ----------
 
 def _records_missing(cfg: Config, ct: ContentType, column: str) -> list[dict]:
-    with psycopg.connect(cfg.connection_string, row_factory=dict_row) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                f"""
-                SELECT * FROM {ct.table}
-                WHERE {column} IS NULL OR {column} = ''
-                """
-            )
-            return list(cur.fetchall())
+    return [
+        record for record in db.list_records(cfg, ct)
+        if not (record.get(column) or "").strip()
+    ]
 
 
 def backport(apply: bool = False) -> None:

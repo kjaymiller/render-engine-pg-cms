@@ -9,10 +9,29 @@ The CMS reads configuration from environment variables plus the site's `pyprojec
 
 ## Required
 
-| Variable            | Purpose                                                               | Default                |
-| ------------------- | --------------------------------------------------------------------- | ---------------------- |
-| `CONNECTION_STRING` | PostgreSQL DSN — same one the render-engine site uses.                | —                      |
-| `SITE_PYPROJECT`    | Absolute path to the site's `pyproject.toml`.                         | `./pyproject.toml`     |
+| Variable       | Purpose                                                       | Default |
+| -------------- | ------------------------------------------------------------- | ------- |
+| `CONTENT_PATH` | Absolute path to the site's `content` directory.              | `./content` (or `content` next to `SITE_PYPROJECT`) |
+
+`CONTENT_PATH` is the only required setting. The CMS reads and writes markdown files beneath it; no database connection is used.
+
+### Content types
+
+By default the CMS manages three content types:
+
+| Name         | Directory              | Edit fields |
+| ------------ | ---------------------- | ----------- |
+| `blog`       | `CONTENT_PATH/*.md`    | slug, title, content, description, external_link, image_url, date |
+| `microblog`  | `CONTENT_PATH/microblog/*.md` | slug, content, external_link, image_url, date |
+| `notes`      | `CONTENT_PATH/notes/*.md` | slug, title, content, date |
+
+Override the mapping with a `CONTENT_TYPES` JSON env var:
+
+```bash
+CONTENT_TYPES='{"blog": {"path": ".", "fields": ["slug", "title", "content", "date"], "has_tags": true}}'
+```
+
+Or with a `[tool.render-engine.cms.content_types]` table in the site's `pyproject.toml` (point `SITE_PYPROJECT` at it).
 
 ## JSON API auth
 
@@ -36,7 +55,6 @@ curl -s -o /dev/null -w '%{time_total}s %{size_download} bytes\n' http://localho
 
 Set `SLOW_REQUEST_MS=250` in production to surface only genuinely slow routes in your existing stdout log.
 
-When a route's `X-Process-Time` spikes, `mise run timing` breaks the render down against the real database: it reports the connection/TLS handshake time, the counts and list query times, and the total, per page shape, so you can tell whether the spike is connect-bound or query-bound. It reuses the app's own `db` helpers, so the measured reads match the routes. See [cli-recipes.md](cli-recipes.md).
 
 ## GitHub (Publish button + auto-publish)
 
@@ -104,7 +122,6 @@ Secrets are stored in `fnox.toml`, encrypted with [age](https://github.com/FiloS
 Keys stored in fnox:
 
 ```
-CONNECTION_STRING
 MASTODON_ACCESS_TOKEN
 WEBMENTION_IO_TOKEN
 BLUESKY_APP_PASSWORD
@@ -117,7 +134,7 @@ CHAT_API_KEY
 Set or rotate a value (reads from stdin, never touches shell history):
 
 ```bash
-printf '%s' "<value>" | fnox set CONNECTION_STRING -p age
+printf '%s' "<value>" | fnox set MASTODON_ACCESS_TOKEN -p age
 ```
 
 Inspect keys with `fnox ls`. Anything non-secret goes in `.env` and is loaded via `python-dotenv`.
