@@ -660,6 +660,11 @@ table.wm-log .wm-row-err .error { font-family: var(--mono); font-size: 0.78rem; 
   color: color-mix(in srgb, var(--sage) 75%, var(--ink));
   border-color: color-mix(in srgb, var(--sage) 25%, transparent);
 }
+.flash-warn {
+  background: var(--clay-wash);
+  color: color-mix(in srgb, var(--clay) 65%, var(--ink));
+  border-color: var(--clay);
+}
 .flash-err {
   background: color-mix(in srgb, var(--poppy) 10%, var(--paper));
   color: var(--poppy);

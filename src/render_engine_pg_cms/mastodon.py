@@ -1,7 +1,9 @@
 """Minimal Mastodon client — post a status (optionally with media) and return the URL."""
 from __future__ import annotations
 
+import logging
 import time
+import uuid
 from typing import Any
 from urllib.parse import urlparse
 
@@ -18,9 +20,53 @@ MAX_CHARS = 500  # default Mastodon toot limit
 MEDIA_POLL_TIMEOUT = 30.0  # seconds to wait for async media processing
 MEDIA_POLL_INTERVAL = 1.0
 
+# Statuses that usually clear up on their own (rate limit, outage, bad gateway).
+TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
+RETRY_DELAYS = (1.0, 3.0)  # seconds to wait before the 2nd and 3rd attempts
+
+log = logging.getLogger("render_engine_pg_cms")
+
 
 def _headers(cfg: Config) -> dict[str, str]:
     return {"Authorization": f"Bearer {cfg.mastodon_access_token}"}
+
+
+def _post_with_retry(url: str, **kwargs: Any) -> httpx.Response:
+    """POST, retrying brief outages. The last response is returned as-is.
+
+    Timeouts are not retried: they are already slow, and the caller is waiting.
+    """
+    for delay in (*RETRY_DELAYS, None):
+        try:
+            r = httpx.post(url, **kwargs)
+        except httpx.TimeoutException:
+            raise
+        except httpx.TransportError as exc:
+            if delay is None:
+                raise
+            reason = str(exc)
+        else:
+            if delay is None or r.status_code not in TRANSIENT_STATUSES:
+                return r
+            reason = f"HTTP {r.status_code}"
+        log.warning("mastodon: %s from %s; retrying in %ss", reason, url, delay)
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def _error_detail(r: httpx.Response) -> str:
+    """Short, readable reason for a failed response (never raw HTML)."""
+    if r.status_code == 429:
+        return "rate limited (429). Try again later."
+    if r.status_code in TRANSIENT_STATUSES:
+        return f"temporarily unavailable ({r.status_code}). Try again in a few minutes."
+    try:
+        message = r.json().get("error")
+    except (ValueError, AttributeError):
+        message = None
+    if message:
+        return f"{str(message)[:300]} ({r.status_code})"
+    return f"HTTP {r.status_code}"
 
 
 def _resolve_image_url(cfg: Config, image_url: str) -> str:
@@ -55,14 +101,14 @@ def _upload_media(cfg: Config, image_url: str, alt: str = "") -> str:
     files = {"file": (filename, r.content, content_type)}
     data = {"description": alt[:1500]} if alt else {}
     try:
-        up = httpx.post(
+        up = _post_with_retry(
             upload_url, files=files, data=data,
             headers=_headers(cfg), timeout=60.0,
         )
     except httpx.HTTPError as exc:
         raise MastodonError(f"Network error uploading media: {exc}") from exc
     if up.status_code >= 400:
-        raise MastodonError(f"Mastodon media upload {up.status_code}: {up.text[:300]}")
+        raise MastodonError(f"image upload failed: {_error_detail(up)}")
 
     media = up.json()
     media_id = media.get("id")
@@ -78,11 +124,10 @@ def _upload_media(cfg: Config, image_url: str, alt: str = "") -> str:
             poll = httpx.get(status_url, headers=_headers(cfg), timeout=20.0)
             if poll.status_code == 200:
                 break
+            if poll.status_code in TRANSIENT_STATUSES:
+                continue
             if poll.status_code >= 400:
-                raise MastodonError(
-                    f"Mastodon media processing failed {poll.status_code}: "
-                    f"{poll.text[:300]}"
-                )
+                raise MastodonError(f"image processing failed: {_error_detail(poll)}")
         else:
             raise MastodonError(
                 "Mastodon media still processing after "
@@ -116,11 +161,14 @@ def post_status(
         data["media_ids[]"] = [str(m) for m in media_ids]
 
     try:
-        r = httpx.post(url, data=data, headers=_headers(cfg), timeout=30.0)
+        # The key makes retries safe: Mastodon returns the original status
+        # instead of publishing a second one.
+        headers = {**_headers(cfg), "Idempotency-Key": str(uuid.uuid4())}
+        r = _post_with_retry(url, data=data, headers=headers, timeout=30.0)
     except httpx.HTTPError as exc:
         raise MastodonError(f"Network error posting to Mastodon: {exc}") from exc
     if r.status_code >= 400:
-        raise MastodonError(f"Mastodon API {r.status_code}: {r.text[:300]}")
+        raise MastodonError(f"post failed: {_error_detail(r)}")
     data = r.json()
     if "url" not in data:
         raise MastodonError(f"Mastodon response missing url: {data}")

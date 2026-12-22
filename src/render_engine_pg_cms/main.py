@@ -1221,7 +1221,7 @@ def publish_social(
                 db.set_mastodon_url(cfg(), ct, record_id, m["url"])
                 results.append(f"Mastodon: {m['url']}")
             except MastodonError as exc:
-                errors.append(f"Mastodon: {exc}")
+                errors.append(f"Mastodon not posted: {exc}")
 
     if want_bluesky:
         if record.get("bluesky_url"):
@@ -1238,10 +1238,11 @@ def publish_social(
                     db.set_bluesky_url(cfg(), ct, record_id, b["url"])
                 results.append(f"Bluesky: {b.get('url', b.get('uri'))}")
             except BlueskyError as exc:
-                errors.append(f"Bluesky: {exc}")
+                errors.append(f"Bluesky not posted: {exc}")
 
-    msg = " · ".join(results + errors) or "Nothing happened."
-    level = "err" if errors and not results else "ok"
+    # Failures first, so a partial success can't be mistaken for a full one.
+    msg = " · ".join(errors + results) or "Nothing happened."
+    level = ("warn" if results else "err") if errors else "ok"
     return _flash_redirect(name, msg, level, record_id=record_id)
 
 

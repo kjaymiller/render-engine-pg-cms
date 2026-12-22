@@ -8,6 +8,24 @@ tags / GitHub releases.
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-22
+
+### Fixed
+- Mastodon image uploads and posts retry brief outages (429/5xx and dropped
+  connections) up to twice. Posts carry an `Idempotency-Key`, so a retry can't
+  publish a duplicate.
+- When only one network succeeds, the editor shows a warning that leads with
+  the failure instead of a green success message. Mastodon errors are short and
+  readable rather than raw HTML.
+
+## [2026.12.1] - 2026-12-20
+
+### Changed
+- Content is stored as markdown files under `CONTENT_PATH`; the CMS no longer
+  uses PostgreSQL. The database diagnostics and migrations were removed.
+
+## [2026.12.0] - 2026-12-12
+
 ### Changed
 - Removed the built-in `notes` content type from defaults, templates, the
   browser extension, and diagnostics. The home timeline now includes only
